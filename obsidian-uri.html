@@ -74,31 +74,76 @@
             const openLink = document.getElementById("open");
             
             const p=new URLSearchParams(location.search);
-            const vault=p.get("vault")||"", file=p.get("file")||"", name=p.get("name")||"";
+            const vault=p.get("vault")||"";
+            const file=p.get("file")||"";
+            const name=p.get("name")||"";
+            const path=p.get("path")||"";
             const contentB64u=p.get("content")||"";
+            const silent=p.get("silent")||"";
             
-            if(!vault || !file || !name || !contentB64u){ 
-                statusDiv.innerHTML = "エラー: 必要なパラメータが不足しています<br><small>vault, file, name, content パラメータが必要です</small>";
+            // バリデーション: 最低限vaultは必要
+            if(!vault) {
+                statusDiv.innerHTML = "エラー: vaultパラメータが必要です<br><small>vault (保管庫名またはID) を指定してください</small>";
                 statusDiv.className = "status error";
-                return; 
+                return;
+            }
+            
+            // バリデーション: pathがある場合は他のパラメータをオーバーライド
+            // pathがない場合は、fileまたはnameが必要
+            if(!path && !file && !name) {
+                statusDiv.innerHTML = "エラー: ファイル指定が必要です<br><small>path, file, name のいずれかを指定してください</small>";
+                statusDiv.className = "status error";
+                return;
             }
 
-            let content;
-            try { 
-                content=b64urlToUtf8(contentB64u); 
-            } catch { 
-                statusDiv.innerHTML = "エラー: コンテンツのデコードに失敗しました<br><small>content パラメータが正しいbase64url形式である必要があります</small>";
-                statusDiv.className = "status error";
-                return; 
+            let content = "";
+            if(contentB64u) {
+                try { 
+                    content = b64urlToUtf8(contentB64u); 
+                } catch { 
+                    statusDiv.innerHTML = "エラー: コンテンツのデコードに失敗しました<br><small>content パラメータが正しいbase64url形式である必要があります</small>";
+                    statusDiv.className = "status error";
+                    return; 
+                }
             }
 
+            // Obsidian URIの構築
             const enc = encodeURIComponent;
-            const qp = `vault=${enc(vault)}&file=${enc(file)}&name=${enc(name)}&content=${enc(content)}`;
+            const params = [`vault=${enc(vault)}`];
+            
+            // 優先度: path > file > name
+            if(path) {
+                params.push(`path=${enc(path)}`);
+            } else if(file) {
+                params.push(`file=${enc(file)}`);
+            } else if(name) {
+                params.push(`name=${enc(name)}`);
+            }
+            
+            if(content) {
+                params.push(`content=${enc(content)}`);
+            }
+            if(silent) {
+                params.push(`silent=${enc(silent)}`);
+            }
+            
+            const qp = params.join('&');
             const target = `obsidian://new?${qp}`;
 
             openLink.href = target;
             openLink.style.display = "inline-block";
-            statusDiv.innerHTML = `リダイレクト準備完了<br><small>Vault: ${vault}<br>File: ${file}<br>Name: ${name}</small>`;
+            
+            // ステータス表示の改善
+            let locationInfo = "";
+            if(path) {
+                locationInfo = `Path: ${path}`;
+            } else if(file) {
+                locationInfo = `File: ${file}`;
+            } else if(name) {
+                locationInfo = `Name: ${name}`;
+            }
+            
+            statusDiv.innerHTML = `リダイレクト準備完了<br><small>Vault: ${vault}<br>${locationInfo}</small>`;
             
             // 自動リダイレクト（150ms後）
             setTimeout(()=>{
