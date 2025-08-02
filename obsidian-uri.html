@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Obsidian Redirector</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            line-height: 1.6;
+            text-align: center;
+        }
+        h1 {
+            color: #333;
+        }
+        .status {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 5px;
+            background-color: #f0f8ff;
+            border: 1px solid #007acc;
+        }
+        .button {
+            display: inline-block;
+            padding: 10px 20px;
+            background-color: #007acc;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            margin: 10px;
+        }
+        .button:hover {
+            background-color: #005a9e;
+        }
+        .error {
+            background-color: #ffe6e6;
+            border-color: #cc0000;
+            color: #cc0000;
+        }
+    </style>
+</head>
+<body>
+    <h1>Obsidian Redirector</h1>
+    
+    <div id="status" class="status">
+        リダイレクト準備中...
+    </div>
+    
+    <a id="open" href="#" class="button" style="display: none;">Obsidianで開く</a>
+    
+    <div style="margin-top: 30px;">
+        <a href="/" class="button" style="background-color: #666;">ホームに戻る</a>
+    </div>
+
+    <script>
+        function b64urlToUtf8(s){
+            s=s.replace(/-/g,"+").replace(/_/g,"/");
+            switch(s.length%4){
+                case 0:break;
+                case 2:s+="==";break;
+                case 3:s+="=";break;
+                default:throw new Error("invalid");
+            }
+            const bin=atob(s), bytes=new Uint8Array(bin.length);
+            for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+            return new TextDecoder().decode(bytes);
+        }
+
+        (function(){
+            const statusDiv = document.getElementById("status");
+            const openLink = document.getElementById("open");
+            
+            const p=new URLSearchParams(location.search);
+            const vault=p.get("vault")||"", file=p.get("file")||"", name=p.get("name")||"";
+            const contentB64u=p.get("content")||"";
+            
+            if(!vault || !file || !name || !contentB64u){ 
+                statusDiv.innerHTML = "エラー: 必要なパラメータが不足しています<br><small>vault, file, name, content パラメータが必要です</small>";
+                statusDiv.className = "status error";
+                return; 
+            }
+
+            let content;
+            try { 
+                content=b64urlToUtf8(contentB64u); 
+            } catch { 
+                statusDiv.innerHTML = "エラー: コンテンツのデコードに失敗しました<br><small>content パラメータが正しいbase64url形式である必要があります</small>";
+                statusDiv.className = "status error";
+                return; 
+            }
+
+            const enc = encodeURIComponent;
+            const qp = `vault=${enc(vault)}&file=${enc(file)}&name=${enc(name)}&content=${enc(content)}`;
+            const target = `obsidian://new?${qp}`;
+
+            openLink.href = target;
+            openLink.style.display = "inline-block";
+            statusDiv.innerHTML = `リダイレクト準備完了<br><small>Vault: ${vault}<br>File: ${file}<br>Name: ${name}</small>`;
+            
+            // 自動リダイレクト（150ms後）
+            setTimeout(()=>{
+                statusDiv.innerHTML = "Obsidianにリダイレクト中...";
+                location.href=target;
+            },150);
+        })();
+    </script>
+</body>
+</html>
